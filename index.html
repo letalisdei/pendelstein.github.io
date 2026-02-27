@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+    <header>
+        <style>
+            body{
+                font-family: Arial, Helvetica, sans-serif;
+            }
+            button{
+                border: none;
+                padding: 15px 32px;
+                margin: 5px 5px;
+                width: 45%;
+                height: 4em;
+                text-align: center;
+                text-decoration: none;
+                /*display: inline-block;*/
+                float: left;
+                font-size: 16px;
+            }
+            button.entry{
+                background-color: #04AA6D; /* Green */
+                color: white;
+            }
+            button.entry:hover{
+                background-color: #045a40;
+            }
+            button.selected{
+                background-color: #0ae4a3;
+                color: black;
+            }
+            button.delete:enabled:hover{
+                background-color: darkgray;
+            }
+            a{
+                border: none;
+                padding: none;
+                margin: 5px 5px;
+                width: 45%;
+                line-height: 4em;
+                text-align: center;
+                text-decoration: none;
+                display: inline-block;
+                /*float: left*/
+                font-size: 16px;
+                background-color: lightgray;
+            }
+            a:hover{
+                background-color: darkgray;
+            }
+            input[type=datetime-local]{
+                border: none;
+                padding: 0px 0px 0px 0px;
+                margin: 5px 5px;
+                width: 45%;
+                height: 4em;
+                text-align: center;
+                float: left;
+                text-decoration: none;
+                /*display: inline-block;*/
+                font-size: 16px;
+                background-color: lightgray;
+            }
+            input[type=datetime-local]:hover{
+                background-color: darkgray;
+            }
+            div[id=buttons]{
+                float: left;
+            }
+        </style>
+    </header>
+<body onload="main()">
+
+<!--<a href="index.html">Home</a>-->
+<h1 id="headline">Starthaltestelle:</h1>
+
+<input type="datetime-local" type="time" id="timeInput">
+<a href="#" onclick="setTimeToNow()">Jetzt</a>
+
+<div id="buttons"></div>
+
+<a href="searchStation.html">Haltestelle hinzufügen</a>
+<button type="button" id="delete" class="delete" disabled onclick="removeStop()">
+    Eintrag löschen
+</button>
+
+
+<script>
+    var soid = 0;
+    var so;
+    var zo;
+    var selectedButton = -1;
+    var entries;
+
+    function removeStop(){
+        entries.splice(selectedButton,1);
+        localStorage.setItem('entries', JSON.stringify(entries));
+        document.getElementById("buttons").innerHTML = "";
+        createButtons();
+        soid = 0;
+    }
+
+    function setTimeToNow(){
+        var timeInput = document.getElementById("timeInput");
+        //https://stackoverflow.com/a/28149561
+        var tzoffset = (new Date()).getTimezoneOffset() * 60000; //offset in milliseconds
+        var localISOTime = (new Date(Date.now() - tzoffset)).toISOString().slice(0, -1);
+        timeInput.value = localISOTime.substr(0,16);
+    }
+
+    function main(){
+        setTimeToNow();
+
+        //bestehende Haltestellen aus lokalem Speicher laden
+        entries = JSON.parse(localStorage.getItem("entries"));
+        if (entries == null){
+            entries = [];
+        }
+
+        //neue Haltestellen von searchstations übernehmen
+        const url = new URL(document.URL);
+        const params = new URLSearchParams(url.search);
+        if (params.has("alias") && params.has("evaNumber") && params.has("stationName")){
+            entries.push({name: params.get("alias"), id: params.get("evaNumber"), stationName: params.get("stationName")});
+            localStorage.setItem("entries", JSON.stringify(entries));
+            location.href = "index.html"
+        }
+
+        //Haltestellen anzeigen
+        createButtons();
+
+        /*tree = localStorage.getItem("tree");
+        if (tree == null){
+            load().then(() => {
+                tree = JSON.parse(tree);
+                tree = tree[0];
+                console.log("try to store tree");
+                localStorage.setItem("tree", JSON.stringify(tree));
+                console.log("tree stored");
+            });
+        }
+        else{
+            console.log("try to read tree from storage")
+            tree = JSON.parse(tree);
+            console.log("tree from storage read");
+        }*/
+    }
+    function load() {
+        return new Promise(resolve => {
+            const script = document.createElement('script');
+            script.type = 'text/javascript';
+            script.src = './stopplaces.js';
+            script.async = true;
+            script.onload = resolve;
+            document.head.appendChild(script);
+        })
+      }
+
+    function createButtons(){
+        buttons = document.getElementById("buttons");
+        for (var b=0; b<entries.length; b++){
+            var button = document.createElement("button");
+            button.setAttribute("class", "entry");
+            button.innerHTML = entries[b].name;
+            button.setAttribute("evaNumber", entries[b].id);
+            button.setAttribute("stationName", entries[b].stationName);
+            button.setAttribute("i", b);
+            button.addEventListener("click", buttonClick);
+            buttons.appendChild(button);
+            
+        }
+    }
+
+    function buttonClick(event){
+        var btn = event.target;
+        var btnEvaNumber = btn.getAttribute("evaNumber");
+        var btnStationName = btn.getAttribute("stationname");
+        if (soid == 0){
+            soid = btnEvaNumber;
+            so = encodeURIComponent(btnStationName);
+            console.log(so);
+            selectedButton = btn.getAttribute("i");
+            btn.classList.add("selected");
+            document.getElementById('headline').innerHTML = "Von " + btn.innerHTML + " nach:";
+            document.getElementById('delete').disabled = false;
+        }
+        else if(btnEvaNumber == soid){
+            soid = 0;
+            btn.classList.remove("selected");
+            document.getElementById('headline').innerHTML = "Starthaltestelle:";
+            document.getElementById('delete').disabled = true;
+        }
+        else{
+            //soid = encodeURIComponent("=A=1@O=" + so + "@L=" + soid);
+            zoid = btnEvaNumber;
+            zo = encodeURIComponent(btnStationName);
+            time = document.getElementById("timeInput").value;
+            location.href = 
+                "https://www.bahn.de/buchung/fahrplan/suche#so="        + so 
+                                                        + "&zo="        + zo 
+                                                        + "&soid=L%3D"  + soid 
+                                                        + "%40O%3D"     + so 
+                                                        + "&zoid=L%3D"  + zoid 
+                                                        + "&hd="        + time;
+        }
+    }
+
+</script>
+
+</body>
+</html>
+
+
+
