@@ -1,213 +1,805 @@
 <!DOCTYPE html>
-<html>
-    <header>
-        <style>
-            body{
-                font-family: Arial, Helvetica, sans-serif;
-            }
-            button{
-                border: none;
-                padding: 15px 32px;
-                margin: 5px 5px;
-                width: 45%;
-                height: 4em;
-                text-align: center;
-                text-decoration: none;
-                /*display: inline-block;*/
-                float: left;
-                font-size: 16px;
-            }
-            button.entry{
-                background-color: #04AA6D; /* Green */
-                color: white;
-            }
-            button.entry:hover{
-                background-color: #045a40;
-            }
-            button.selected{
-                background-color: #0ae4a3;
-                color: black;
-            }
-            button.delete:enabled:hover{
-                background-color: darkgray;
-            }
-            a{
-                border: none;
-                padding: none;
-                margin: 5px 5px;
-                width: 45%;
-                line-height: 4em;
-                text-align: center;
-                text-decoration: none;
-                display: inline-block;
-                /*float: left*/
-                font-size: 16px;
-                background-color: lightgray;
-            }
-            a:hover{
-                background-color: darkgray;
-            }
-            input[type=datetime-local]{
-                border: none;
-                padding: 0px 0px 0px 0px;
-                margin: 5px 5px;
-                width: 45%;
-                height: 4em;
-                text-align: center;
-                float: left;
-                text-decoration: none;
-                /*display: inline-block;*/
-                font-size: 16px;
-                background-color: lightgray;
-            }
-            input[type=datetime-local]:hover{
-                background-color: darkgray;
-            }
-            div[id=buttons]{
-                float: left;
-            }
-        </style>
-    </header>
-<body onload="main()">
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>PendelStein</title>
+    <style>
+        :root {
+            color-scheme: light dark;
+            --bg: #fff;
+            --text: #1b1f22;
+            --muted: #5c666c;
+            --grey: #e4e7e9;
+            --green: #067a50;
+            --selected: #0ae4a3;
+            --danger: #b3261e;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root { --bg: #16191b; --text: #eceff0; --muted: #a3adb3; --grey: #2c3236; --danger: #ff8a80; }
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            max-width: 40rem;
+            margin: 0 auto;
+            padding: 12px;
+        }
+        h1 { font-size: 1.4rem; margin: 16px 0 12px; overflow-wrap: anywhere; }
+        button, input {
+            font: inherit;
+            font-size: 16px; /* kleiner löst auf iOS Zoom beim Fokussieren aus */
+            color: inherit;
+            background: var(--grey);
+            border: 0;
+            border-radius: 8px;
+            min-height: 56px;
+            padding: 8px 12px;
+            min-width: 0;
+            width: 100%;
+        }
+        button { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+        button:active { filter: brightness(.85); }
+        button:disabled { opacity: .5; cursor: default; }
+        :focus-visible { outline: 3px solid var(--selected); outline-offset: 2px; }
+        .row, #buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .row.time { grid-template-columns: 1fr auto; }
+        .row.time button { padding: 8px 28px; }
+        #buttons { margin-bottom: 24px; }
+        .entry, .primary { background: var(--green); color: #fff; }
+        .entry { min-height: 68px; overflow-wrap: anywhere; touch-action: pan-y; -webkit-touch-callout: none; }
+        .fits .entry, .moving .entry { touch-action: none; }
+        .moving .entry:not(.wildcard) { outline: 2px dashed var(--muted); outline-offset: 2px; }
+        .entry.lifted { position: relative; z-index: 1; pointer-events: none; box-shadow: 0 6px 18px #0006; }
+        .entry[aria-pressed=true] { background: var(--selected); color: #000; font-weight: bold; }
+        .entry.wildcard { grid-column: 1 / -1; min-height: 56px; background: var(--grey); color: inherit; border: 2px solid var(--green); }
+        .entry.wildcard[aria-pressed=true] { background: var(--selected); }
+        .entry.target { outline: 4px solid var(--selected); outline-offset: 2px; }
+        #line { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        #line line { stroke: var(--selected); stroke-width: 6; stroke-opacity: .6; stroke-linecap: round; }
+        #hint, footer { color: var(--muted); }
+        #hint { margin: -6px 0 12px; }
+        footer { font-size: .75rem; margin-top: 24px; }
+        .empty { grid-column: 1 / -1; color: var(--muted); }
 
-<!--<a href="index.html">Home</a>-->
-<h1 id="headline">Starthaltestelle:</h1>
+        dialog {
+            background: var(--bg);
+            color: var(--text);
+            border: 0;
+            padding: 12px;
+            margin: 0 auto;
+            width: 100%;
+            max-width: 40rem;
+            height: 100%;
+            height: 100dvh;
+            max-height: none;
+        }
+        dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+        [hidden] { display: none !important; }
+        #searchStep, #nameStep { display: flex; flex-direction: column; gap: 10px; min-height: 0; margin: 0; }
+        #searchStep { flex: 1; }
+        .bar { display: flex; gap: 10px; }
+        .bar input { flex: 1; }
+        .bar button { width: auto; }
+        #around { min-height: 44px; }
+        #around[aria-pressed=true] { background: var(--green); color: #fff; }
+        #pickTitle { margin: 0; font-size: 1.2rem; }
+        #results .distance { float: right; margin-left: 10px; }
+        #status, #boardStatus { color: var(--muted); margin: 0; min-height: 1.3em; }
+        dialog.sheet { height: fit-content; max-height: 85dvh; margin: auto auto 0; border-radius: 16px 16px 0 0; }
+        dialog::backdrop { background: #0008; }
+        .sheet h2, #board h2 { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
+        .danger { color: var(--danger); }
+        #departures { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+        #departures li { display: grid; grid-template-columns: 5.2rem 4.2rem 1fr auto; gap: 8px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--grey); }
+        #departures .route { background: var(--green); color: #fff; border-radius: 6px; padding: 4px; text-align: center; font-weight: bold; overflow-wrap: anywhere; }
+        #departures .late { color: var(--danger); }
+        #departures .cancelled { text-decoration: line-through; }
+        #departures small { color: var(--muted); }
+        #board .source { margin: 0; font-size: .75rem; color: var(--muted); }
+        #board h2 { flex: 1; align-self: center; }
+        #results { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; overscroll-behavior: contain; }
+        #results:focus, #departures:focus { outline: none; }
+        #results li { display: flex; gap: 6px; padding: 3px; }
+        #results button { text-align: left; overflow-wrap: anywhere; }
+        #results small { color: var(--muted); }
+        #stationName { margin: 0; font-weight: bold; overflow-wrap: anywhere; }
+    </style>
+</head>
+<body>
+    <div class="row time">
+        <input type="datetime-local" id="timeInput" aria-label="Abfahrtszeit">
+        <button type="button" id="now">Jetzt</button>
+    </div>
 
-<input type="datetime-local" type="time" id="timeInput">
-<a href="#" onclick="setTimeToNow()">Jetzt</a>
+    <h1 id="headline" aria-live="polite">Starthaltestelle:</h1>
+    <p id="hint">Antippen oder vom Start zum Ziel ziehen. Gedrückt halten für mehr.</p>
+    <div id="buttons"></div>
 
-<div id="buttons"></div>
+    <button type="button" id="add">Haltestelle hinzufügen</button>
+    <button type="button" id="moveDone" class="primary" hidden>Fertig</button>
 
-<a href="searchStation.html">Haltestelle hinzufügen</a>
-<button type="button" id="delete" class="delete" disabled onclick="removeStop()">
-    Eintrag löschen
-</button>
+    <footer>
+        Haltestellen: DB InfraGO (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>),
+        © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, bearbeitet.
+        Abfahrten: <a href="https://transitous.org/sources/">Transitous</a>.
+        <a href="https://github.com/letalisdei/pendelstein.github.io">Quellcode und Kontakt</a>
+    </footer>
 
+    <svg id="line" hidden aria-hidden="true"><line/></svg>
+
+    <dialog id="menu" class="sheet" aria-labelledby="menuTitle">
+        <h2 id="menuTitle"></h2>
+        <button type="button" id="menuBoard">Abfahrten anzeigen</button>
+        <button type="button" id="menuRename">Umbenennen</button>
+        <button type="button" id="menuMove">Verschieben</button>
+        <button type="button" id="menuDelete" class="danger">Löschen</button>
+        <button type="button" id="menuClose">Abbrechen</button>
+    </dialog>
+
+    <dialog id="board" aria-labelledby="boardTitle">
+        <div class="bar">
+            <h2 id="boardTitle"></h2>
+            <button type="button" id="boardClose">Schließen</button>
+        </div>
+        <p id="boardStatus" role="status"></p>
+        <ul id="departures" tabindex="-1"></ul>
+        <button type="button" id="boardMore" hidden></button>
+        <p class="source">Daten ohne Gewähr von <a href="https://transitous.org/sources/">Transitous</a></p>
+    </dialog>
+
+    <dialog id="dialog" aria-label="Haltestelle auswählen">
+        <div id="searchStep">
+            <h2 id="pickTitle"></h2>
+            <div class="bar">
+                <input id="query" type="search" placeholder="Haltestelle, Ort" aria-label="Haltestelle suchen"
+                       autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                <button type="button" id="close">Abbrechen</button>
+            </div>
+            <button type="button" id="around" aria-pressed="false">📍 In der Nähe</button>
+            <p id="status" role="status"></p>
+            <ul id="results" tabindex="-1"></ul>
+        </div>
+        <form id="nameStep" hidden>
+            <p id="stationName"></p>
+            <label for="alias">Beschriftung</label>
+            <input id="alias" autocomplete="off" enterkeyhint="done">
+            <div class="row">
+                <button type="button" id="back">Zurück</button>
+                <button class="primary">Speichern</button>
+            </div>
+        </form>
+    </dialog>
 
 <script>
-    var soid = 0;
-    var so;
-    var zo;
-    var selectedButton = -1;
-    var entries;
+    const $ = id => document.getElementById(id);
 
-    function removeStop(){
-        entries.splice(selectedButton,1);
-        localStorage.setItem('entries', JSON.stringify(entries));
-        document.getElementById("buttons").innerHTML = "";
-        createButtons();
-        soid = 0;
+    // --- Gespeicherte Haltestellen: [{name, id, stationName}] ---
+    let entries = [];
+    try {
+        const stored = JSON.parse(localStorage.getItem("entries"));
+        if (Array.isArray(stored)) entries = stored;
+    } catch (e) { /* unlesbarer Speicher: leer starten */ }
+
+    // Platzhalter für eine beliebige Haltestelle, die erst bei der Fahrt ausgewählt wird
+    const WILDCARD = { name: "✱ Wildcard" };
+    const tiles = () => [WILDCARD, ...entries];
+
+    const label = entry => entry.name || entry.stationName;
+
+    let moving = -1; // Kachel, die gerade verschoben wird
+    let start = -1; // Kachel der gewählten Starthaltestelle
+
+    function render() {
+        $("buttons").replaceChildren(...tiles().map((entry, i) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = entry === WILDCARD ? "entry wildcard" : "entry";
+            button.textContent = label(entry);
+            button.setAttribute("aria-pressed", i === (moving < 0 ? start : moving));
+            button.disabled = moving >= 0 && entry === WILDCARD;
+            button.onclick = () => choose(i);
+            return button;
+        }));
+        if (!entries.length) {
+            const hint = document.createElement("p");
+            hint.className = "empty";
+            hint.textContent = "Noch keine Haltestellen gespeichert. Für eine einmalige Fahrt zweimal auf Wildcard tippen.";
+            $("buttons").append(hint);
+        }
+        $("headline").textContent = moving >= 0 ? label(tiles()[moving]) + " verschieben"
+            : start < 0 ? "Starthaltestelle:"
+            : "Von " + label(tiles()[start]) + " nach:";
+        $("hint").hidden = !entries.length;
+        $("hint").textContent = moving >= 0 ? "An die neue Stelle ziehen oder diese antippen."
+            : "Antippen oder vom Start zum Ziel ziehen. Gedrückt halten für mehr.";
+        document.documentElement.classList.toggle("moving", moving >= 0);
+        $("add").hidden = moving >= 0;
+        $("moveDone").hidden = moving < 0;
+        updateFits();
     }
 
-    function setTimeToNow(){
-        var timeInput = document.getElementById("timeInput");
-        //https://stackoverflow.com/a/28149561
-        var tzoffset = (new Date()).getTimezoneOffset() * 60000; //offset in milliseconds
-        var localISOTime = (new Date(Date.now() - tzoffset)).toISOString().slice(0, -1);
-        timeInput.value = localISOTime.substr(0,16);
+    // Passt alles auf den Bildschirm, muss Wischen nicht scrollen und kann sofort ziehen
+    function updateFits() {
+        const page = document.documentElement;
+        page.classList.toggle("fits", page.scrollHeight <= page.clientHeight);
+    }
+    window.addEventListener("resize", updateFits);
+
+    function choose(i) {
+        if (moving >= 0) return move(moving, i);
+        // Zweimal Wildcard: Start und Ziel nacheinander frei wählen
+        if (start === 0 && i === 0) return connect(WILDCARD, WILDCARD);
+        if (start < 0 || start === i) {
+            start = start === i ? -1 : i;
+            if (start === 0) prepareAround();
+            render();
+            return;
+        }
+        connect(tiles()[start], tiles()[i]);
     }
 
-    function main(){
-        setTimeToNow();
+    function connect(from, to) {
+        if (from === WILDCARD || to === WILDCARD) pickWildcard(from, to);
+        else openConnection(from, to);
+    }
 
-        //bestehende Haltestellen aus lokalem Speicher laden
-        entries = JSON.parse(localStorage.getItem("entries"));
-        if (entries == null){
-            entries = [];
+    function openConnection(from, to) {
+        const so = encodeURIComponent(from.stationName || from.name);
+        const zo = encodeURIComponent(to.stationName || to.name);
+        if (followNow) setTimeToNow();
+        location.href = "https://www.bahn.de/buchung/fahrplan/suche#so=" + so
+            + "&zo=" + zo
+            + "&soid=L%3D" + from.id + "%40O%3D" + so
+            + "&zoid=L%3D" + to.id
+            + "&hd=" + $("timeInput").value;
+    }
+
+    function save() {
+        localStorage.setItem("entries", JSON.stringify(entries));
+        start = -1;
+        render();
+    }
+
+    function move(from, to) {
+        entries.splice(to - 1, 0, ...entries.splice(from - 1, 1));
+        moving = to;
+        save();
+    }
+
+    $("moveDone").onclick = () => { moving = -1; render(); };
+
+    // --- Menü zu einer Haltestelle ---
+    let menuTile = 0;
+
+    function openMenu(i) {
+        menuTile = i;
+        $("menuTitle").textContent = label(tiles()[i]);
+        $("menuMove").disabled = entries.length < 2;
+        $("menu").showModal();
+    }
+
+    function menuAction(id, action) {
+        $(id).onclick = () => { $("menu").close(); action(menuTile); };
+    }
+    menuAction("menuClose", () => {});
+    menuAction("menuBoard", i => openBoard(entries[i - 1]));
+    menuAction("menuRename", i => openRename(entries[i - 1]));
+    menuAction("menuMove", i => { moving = i; render(); });
+    menuAction("menuDelete", i => { entries.splice(i - 1, 1); save(); });
+    $("menu").onclick = event => { if (event.target === $("menu")) $("menu").close(); };
+
+    // --- Abfahrten ---
+    // Transitous ist ein offener, ehrenamtlich betriebener Dienst: nur auf Wunsch abfragen.
+    // Regeln: https://transitous.org/api/
+    const BOARD_URL = "https://api.transitous.org/api/v6/stoptimes";
+    let board = null; // {entry, time, cursor, seen, abort}
+
+    function openBoard(entry) {
+        board = { entry, time: followNow ? new Date() : new Date($("timeInput").value), cursor: "", seen: new Set() };
+        if (!worker) failed = false; // nach einem Ladefehler neu versuchen
+        $("boardTitle").textContent = label(entry);
+        $("departures").replaceChildren();
+        $("board").showModal();
+        $("departures").focus();
+        loadBoard();
+    }
+
+    async function loadBoard() {
+        const current = board;
+        $("boardMore").hidden = true;
+        $("boardStatus").textContent = "Abfahrten werden geladen …";
+        if (!current.entry.position) {
+            // Koordinaten fehlen, bis die Haltestellenliste geladen ist
+            if (outdated() && !failed) {
+                current.waiting = true;
+                return startWorker();
+            }
+            $("boardStatus").textContent = failed ? "Haltestellen konnten nicht geladen werden."
+                : "Für diese Haltestelle sind keine Abfahrten verfügbar.";
+            return;
         }
-
-        //neue Haltestellen von searchstations übernehmen
-        const url = new URL(document.URL);
-        const params = new URLSearchParams(url.search);
-        if (params.has("alias") && params.has("evaNumber") && params.has("stationName")){
-            entries.push({name: params.get("alias"), id: params.get("evaNumber"), stationName: params.get("stationName")});
-            localStorage.setItem("entries", JSON.stringify(entries));
-            location.href = "index.html"
-        }
-
-        //Haltestellen anzeigen
-        createButtons();
-
-        /*tree = localStorage.getItem("tree");
-        if (tree == null){
-            load().then(() => {
-                tree = JSON.parse(tree);
-                tree = tree[0];
-                console.log("try to store tree");
-                localStorage.setItem("tree", JSON.stringify(tree));
-                console.log("tree stored");
+        const params = new URLSearchParams({
+            center: current.entry.position.join(","), radius: 100, n: 30, language: "de",
+            time: current.time.toISOString(),
+        });
+        if (current.cursor) params.set("pageCursor", current.cursor);
+        current.abort = new AbortController();
+        const timeout = setTimeout(() => current.abort.abort(), 15000);
+        try {
+            const response = await fetch(BOARD_URL + "?" + params, { signal: current.abort.signal });
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const data = await response.json();
+            if (board !== current) return;
+            const fresh = data.stopTimes.filter(stop => {
+                if (stop.place.pickupType === "NOT_ALLOWED") return false;
+                // dieselbe Fahrt kann aus mehreren Datenquellen kommen
+                const key = [stop.place.scheduledDeparture, lineName(stop), stop.headsign].join("|");
+                return !current.seen.has(key) && current.seen.add(key);
             });
-        }
-        else{
-            console.log("try to read tree from storage")
-            tree = JSON.parse(tree);
-            console.log("tree from storage read");
-        }*/
-    }
-    function load() {
-        return new Promise(resolve => {
-            const script = document.createElement('script');
-            script.type = 'text/javascript';
-            script.src = './stopplaces.js';
-            script.async = true;
-            script.onload = resolve;
-            document.head.appendChild(script);
-        })
-      }
-
-    function createButtons(){
-        buttons = document.getElementById("buttons");
-        for (var b=0; b<entries.length; b++){
-            var button = document.createElement("button");
-            button.setAttribute("class", "entry");
-            button.innerHTML = entries[b].name;
-            button.setAttribute("evaNumber", entries[b].id);
-            button.setAttribute("stationName", entries[b].stationName);
-            button.setAttribute("i", b);
-            button.addEventListener("click", buttonClick);
-            buttons.appendChild(button);
-            
+            $("departures").append(...fresh.map(departureItem));
+            $("boardStatus").textContent = current.seen.size ? "" : "Keine Abfahrten gefunden.";
+            current.cursor = data.nextPageCursor || "";
+            $("boardMore").textContent = "Spätere Abfahrten";
+            $("boardMore").hidden = !current.cursor || !data.stopTimes.length;
+        } catch (e) {
+            if (board !== current) return;
+            $("boardStatus").textContent = "Abfahrten konnten nicht geladen werden.";
+            $("boardMore").textContent = "Erneut versuchen";
+            $("boardMore").hidden = false;
+        } finally {
+            clearTimeout(timeout);
         }
     }
 
-    function buttonClick(event){
-        var btn = event.target;
-        var btnEvaNumber = btn.getAttribute("evaNumber");
-        var btnStationName = btn.getAttribute("stationname");
-        if (soid == 0){
-            soid = btnEvaNumber;
-            so = encodeURIComponent(btnStationName);
-            console.log(so);
-            selectedButton = btn.getAttribute("i");
-            btn.classList.add("selected");
-            document.getElementById('headline').innerHTML = "Von " + btn.innerHTML + " nach:";
-            document.getElementById('delete').disabled = false;
+    const lineName = stop => stop.displayName || stop.routeShortName || "?";
+
+    function departureItem(stop) {
+        const { place } = stop;
+        const planned = new Date(place.scheduledDeparture), actual = new Date(place.departure);
+        const delay = Math.round((actual - planned) / 60000);
+        const cancelled = stop.cancelled || stop.tripCancelled || place.cancelled;
+        const cell = (tag, className, text) => {
+            const node = document.createElement(tag);
+            node.className = className;
+            node.textContent = text;
+            return node;
+        };
+        const li = document.createElement("li");
+        const time = cell("span", cancelled ? "cancelled" : "",
+            planned.toLocaleTimeString("de", { hour: "2-digit", minute: "2-digit", timeZone: place.tz }));
+        const when = document.createElement("span");
+        when.append(time);
+        if (!cancelled && stop.realTime) {
+            when.append(" ", cell("small", delay > 0 ? "late" : "", (delay < 0 ? "−" : "+") + Math.abs(delay)));
         }
-        else if(btnEvaNumber == soid){
-            soid = 0;
-            btn.classList.remove("selected");
-            document.getElementById('headline').innerHTML = "Starthaltestelle:";
-            document.getElementById('delete').disabled = true;
-        }
-        else{
-            //soid = encodeURIComponent("=A=1@O=" + so + "@L=" + soid);
-            zoid = btnEvaNumber;
-            zo = encodeURIComponent(btnStationName);
-            time = document.getElementById("timeInput").value;
-            location.href = 
-                "https://www.bahn.de/buchung/fahrplan/suche#so="        + so 
-                                                        + "&zo="        + zo 
-                                                        + "&soid=L%3D"  + soid 
-                                                        + "%40O%3D"     + so 
-                                                        + "&zoid=L%3D"  + zoid 
-                                                        + "&hd="        + time;
-        }
+        const direction = cell("span", "", stop.headsign || "");
+        if (cancelled) direction.append(" ", cell("small", "late", "fällt aus"));
+        li.append(when, cell("span", "route", lineName(stop)), direction,
+            cell("small", "", place.track || ""));
+        return li;
     }
 
+    $("boardMore").onclick = loadBoard;
+    $("boardClose").onclick = () => $("board").close();
+    $("board").onclose = () => { board?.abort?.abort(); board = null; };
+
+    // --- Vom Start zum Ziel ziehen ---
+    let drag = null; // {from, x, y, startX, startY, pointer, active, moved, target, hold}
+    let swallowClick = false;
+
+    const entryAt = (x, y) => document.elementFromPoint(x, y)?.closest(".entry:not(:disabled)");
+    const indexOf = button => [...$("buttons").children].indexOf(button);
+
+    function updateDrag() {
+        const over = entryAt(drag.x, drag.y);
+        const target = over && over !== drag.button ? over : null;
+        if (target !== drag.target) {
+            drag.target?.classList.remove("target");
+            target?.classList.add("target");
+            drag.target = target;
+            if (moving < 0) $("headline").textContent = "Von " + label(tiles()[drag.from])
+                + " nach" + (target ? " " + label(tiles()[indexOf(target)]) : ":");
+        }
+        if (moving >= 0) {
+            const x = drag.x - drag.startX, y = drag.y - drag.startY + scrollY - drag.scroll;
+            drag.button.style.transform = `translate(${x}px, ${y}px)`;
+            return;
+        }
+        const box = drag.button.getBoundingClientRect();
+        const line = $("line").firstElementChild;
+        line.setAttribute("x1", box.x + box.width / 2);
+        line.setAttribute("y1", box.y + box.height / 2);
+        line.setAttribute("x2", drag.x);
+        line.setAttribute("y2", drag.y);
+    }
+
+    function activateDrag() {
+        clearTimeout(drag.hold);
+        drag.active = true;
+        for (const button of $("buttons").children) button.setAttribute("aria-pressed", button === drag.button);
+        if (moving >= 0) {
+            drag.button.classList.add("lifted");
+        } else {
+            $("headline").textContent = "Von " + label(tiles()[drag.from]) + " nach:";
+            if (drag.from === 0) prepareAround();
+            $("line").toggleAttribute("hidden", false);
+        }
+        updateDrag();
+        requestAnimationFrame(scrollAtEdge);
+    }
+
+    function scrollAtEdge() {
+        if (!drag?.active) return;
+        const edge = 60;
+        if (drag.moved && drag.y < edge) scrollBy(0, -8);
+        else if (drag.moved && drag.y > innerHeight - edge) scrollBy(0, 8);
+        updateDrag();
+        requestAnimationFrame(scrollAtEdge);
+    }
+
+    function endDrag(commit) {
+        if (!drag) return;
+        clearTimeout(drag.hold);
+        clearTimeout(drag.menuHold);
+        const { active, moved, from, target, menu } = drag;
+        const to = target ? indexOf(target) : -1;
+        drag = null;
+        if (!active) return;
+        $("line").toggleAttribute("hidden", true);
+        swallowClick = true;
+        setTimeout(() => { swallowClick = false; }, 300);
+        const moveMode = moving >= 0;
+        if (moved && !moveMode) start = -1;
+        render();
+        if (!commit) return;
+        if (!moved) menu ? openMenu(from) : choose(from);
+        else if (to >= 0) moveMode ? move(from, to) : connect(tiles()[from], tiles()[to]);
+    }
+
+    // Lange gehalten: Loslassen öffnet das Menü, Ziehen bleibt weiter möglich
+    function offerMenu() {
+        if (!drag || drag.moved || moving >= 0 || drag.from === 0) return;
+        if (!drag.active) activateDrag();
+        drag.menu = true;
+        navigator.vibrate?.(15);
+        $("headline").textContent = "Loslassen für Menü";
+    }
+
+    // Eine neue Berührung gehört nicht mehr zur vorigen Geste
+    window.addEventListener("pointerdown", () => { swallowClick = false; }, true);
+    $("buttons").addEventListener("pointerdown", event => {
+        const button = event.target.closest(".entry");
+        if (!button || !event.isPrimary || event.button !== 0) return;
+        endDrag(false);
+        drag = {
+            button, from: indexOf(button), pointer: event.pointerId, target: null,
+            startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY,
+            active: false, moved: false, menu: false, scroll: scrollY,
+            // auf scrollbarer Seite startet kurzes Halten das Ziehen in jede Richtung
+            hold: setTimeout(activateDrag, 250),
+            menuHold: setTimeout(offerMenu, 500),
+        };
+    });
+    window.addEventListener("pointermove", event => {
+        if (!drag || event.pointerId !== drag.pointer) return;
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+        const dx = Math.abs(drag.x - drag.startX), dy = Math.abs(drag.y - drag.startY);
+        if (Math.hypot(dx, dy) > 8) {
+            if (!drag.moved && drag.menu) $("headline").textContent = "Von " + label(tiles()[drag.from]) + " nach:";
+            drag.moved = true;
+            const scrolls = moving < 0 && event.pointerType === "touch" && !document.documentElement.classList.contains("fits");
+            if (!drag.active && scrolls && dy >= dx) clearTimeout(drag.hold); // Nutzer scrollt
+            else if (!drag.active) activateDrag();
+        }
+        if (drag.active) updateDrag();
+    });
+    window.addEventListener("pointerup", event => {
+        if (event.pointerId === drag?.pointer) endDrag(true);
+    });
+    window.addEventListener("pointercancel", event => {
+        if (event.pointerId === drag?.pointer) endDrag(false);
+    });
+    $("buttons").addEventListener("touchmove", event => {
+        if (drag?.active && event.cancelable) event.preventDefault();
+    }, { passive: false });
+    $("buttons").addEventListener("contextmenu", event => {
+        const button = event.target.closest(".entry");
+        if (!drag && !button) return;
+        event.preventDefault();
+        // Rechtsklick oder Menütaste; beim Finger entscheidet erst das Loslassen
+        if (!drag && moving < 0 && indexOf(button) > 0) openMenu(indexOf(button));
+    });
+    window.addEventListener("click", event => {
+        if (!swallowClick) return;
+        swallowClick = false;
+        event.stopPropagation();
+        event.preventDefault();
+    }, true);
+
+    // --- Abfahrtszeit: läuft mit, bis sie von Hand geändert wird ---
+    let followNow = true;
+
+    function setTimeToNow() {
+        const now = new Date();
+        const local = new Date(now - now.getTimezoneOffset() * 60000);
+        $("timeInput").value = local.toISOString().slice(0, 16);
+        followNow = true;
+    }
+
+    $("now").onclick = setTimeToNow;
+    $("timeInput").oninput = () => { followNow = false; };
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) return;
+        if (followNow) setTimeToNow();
+        if (start === 0) prepareAround();
+    });
+    // auch beim Zurückkommen von bahn.de aus dem Seitencache
+    window.addEventListener("pageshow", () => {
+        if (followNow || !$("timeInput").value) setTimeToNow();
+        start = -1;
+        render();
+        if (outdated()) setTimeout(startWorker, 300); // erst die Seite zeigen
+    });
+
+    // --- Haltestelle hinzufügen ---
+    let worker = null, ready = false, busy = false, failed = false;
+    let shownKey = "", noResults = false, picked = null;
+    let connection = null; // {from, to}, wenn nur für diese Fahrt ausgewählt wird
+
+    // Früher gespeicherte Nummern können auf einzelne Bahnsteige zeigen, die bahn.de nicht
+    // kennt. Sie werden je Stand der Haltestellenliste einmal auf die Haupthaltestelle umgestellt.
+    const LIST_VERSION = "3";
+    const outdated = () => entries.length > 0 && localStorage.getItem("listVersion") !== LIST_VERSION;
+
+    function repairEntries(found) {
+        for (const entry of entries) {
+            const station = found[entry.id];
+            if (station) Object.assign(entry, { id: station.id, stationName: station.name, position: station.position });
+        }
+        localStorage.setItem("entries", JSON.stringify(entries));
+        localStorage.setItem("listVersion", LIST_VERSION);
+        if (board && board.waiting) loadBoard();
+    }
+
+    function startWorker() {
+        if (worker) return;
+        failed = false;
+        worker = new Worker("search.worker.js");
+        worker.onmessage = ({ data }) => {
+            if (data.type === "error") return workerFailed();
+            if (data.type === "ready") {
+                ready = true;
+                if (outdated()) worker.postMessage({ resolve: entries.map(entry => entry.id) });
+                else localStorage.setItem("listVersion", LIST_VERSION);
+                updateStatus();
+                return;
+            }
+            if (data.type === "resolved") return repairEntries(data.found);
+            busy = false;
+            if (data.key === request()?.key) showResults(data);
+            else requestSearch();
+        };
+        worker.onerror = workerFailed;
+    }
+
+    function workerFailed() {
+        worker.terminate();
+        worker = null;
+        ready = busy = false;
+        failed = true;
+        updateStatus();
+        if (board?.waiting) loadBoard();
+    }
+
+    // Der Standort bleibt auf dem Gerät; an bahn.de geht nur die gewählte Haltestelle
+    let position = null, accuracy = 0, locatedAt = 0, locating = false, locationError = "";
+    const byDistance = () => $("around").getAttribute("aria-pressed") === "true";
+    const setByDistance = on => $("around").setAttribute("aria-pressed", on);
+
+    function locate() {
+        if (locating || (position && Date.now() - locatedAt < 30000)) return;
+        if (Date.now() - locatedAt > 120000) position = null;
+        locationError = "";
+        if (!window.isSecureContext || !navigator.geolocation) {
+            locationError = "Standort ist nur über HTTPS verfügbar.";
+            return;
+        }
+        locating = true;
+        navigator.geolocation.getCurrentPosition(({ coords }) => {
+            locating = false;
+            position = [coords.latitude, coords.longitude];
+            accuracy = coords.accuracy;
+            locatedAt = Date.now();
+            localStorage.setItem("located", "1");
+            requestSearch();
+        }, error => {
+            locating = false;
+            if (error.code === error.PERMISSION_DENIED) {
+                localStorage.setItem("located", "0");
+                locationError = "Standort ist nicht freigegeben. Bitte Haltestelle eintippen.";
+            } else {
+                locationError = "Standort nicht gefunden. Bitte Haltestelle eintippen.";
+            }
+            requestSearch();
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    }
+
+    // Vor dem Auswählen nur orten, wenn es schon erlaubt wurde; nach einer Ablehnung
+    // erst wieder, wenn "In der Nähe" angetippt wird
+    const mayLocate = () => localStorage.getItem("located") === "1";
+    const refused = () => localStorage.getItem("located") === "0";
+
+    function prepareAround() {
+        startWorker();
+        if (mayLocate()) locate();
+    }
+
+    // Was gerade gesucht werden soll: Text, sonst die Umgebung, sonst nichts
+    function request() {
+        const text = $("query").value.trim();
+        const query = text.length < 2 ? "" : text;
+        if (!query && !position) return null;
+        const data = { query, position, byDistance: byDistance() };
+        return { ...data, key: JSON.stringify(data) };
+    }
+
+    function updateStatus() {
+        let text = "";
+        if (failed) text = "Haltestellen konnten nicht geladen werden. Zum Wiederholen weitertippen.";
+        else if (locating && !position && byDistance()) text = "Standort wird bestimmt …";
+        else if (locationError && byDistance()) text = locationError;
+        else if (!ready) text = "Haltestellen werden geladen …";
+        else if (noResults) text = "Keine Haltestelle gefunden.";
+        else if (position && accuracy > 500) text = "Standort nur auf etwa " + formatDistance(accuracy) + " genau.";
+        $("status").textContent = text;
+    }
+
+    const formatDistance = meters => meters < 995 ? Math.round(meters / 10) * 10 + " m"
+        : (meters / 1000).toLocaleString("de", { maximumFractionDigits: meters < 9950 ? 1 : 0 }) + " km";
+
+    // Es ist höchstens eine Anfrage unterwegs; danach zählt nur die neueste Eingabe
+    function requestSearch() {
+        if (!$("dialog").open) return;
+        const wanted = request();
+        if (!wanted) {
+            shownKey = "";
+            noResults = false;
+            $("results").replaceChildren();
+        } else if (!busy && wanted.key !== shownKey) {
+            startWorker();
+            busy = true;
+            worker.postMessage(wanted);
+        }
+        updateStatus();
+    }
+
+    function resultItem({ id, name, via, distance, position }) {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        if (distance !== null) {
+            const far = document.createElement("small");
+            far.className = "distance";
+            far.textContent = formatDistance(distance);
+            button.prepend(far);
+        }
+        const saved = !connection && entries.some(entry => entry.id === id);
+        for (const text of [via, saved && "✓ gespeichert"]) {
+            if (!text) continue;
+            const note = document.createElement("small");
+            note.textContent = text;
+            button.append(document.createElement("br"), note);
+        }
+        // Start und Ziel dürfen nicht dieselbe Haltestelle sein
+        const otherEnd = connection && [connection.from.id, connection.to.id].includes(id);
+        button.disabled = saved || !!otherEnd;
+        button.onclick = () => pick(name, id, position);
+        li.append(button);
+        return li;
+    }
+
+    function showResults({ key, results }) {
+        shownKey = key;
+        noResults = !results.length;
+        updateStatus();
+        $("results").replaceChildren(...results.map(resultItem));
+        $("results").scrollTop = 0;
+    }
+
+    function showStep(naming) {
+        $("searchStep").hidden = naming;
+        $("nameStep").hidden = !naming;
+    }
+
+    function pick(name, id, position) {
+        if (connection) {
+            const station = { name, id, stationName: name };
+            const { from, to } = connection;
+            if (from === WILDCARD && to === WILDCARD) return pickWildcard(station, to);
+            $("dialog").close();
+            openConnection(from === WILDCARD ? station : from, to === WILDCARD ? station : to);
+            return;
+        }
+        picked = { id, stationName: name, position };
+        // "Kröpcke (U), Hannover" -> "Kröpcke"
+        askName(name, name.split(",")[0].replace(/\s*\([SU+]+\)$/, "").trim());
+    }
+
+    function askName(stationName, alias) {
+        $("stationName").textContent = stationName;
+        $("alias").value = alias;
+        showStep(true);
+        $("alias").focus();
+        $("alias").select();
+    }
+
+    function openRename(entry) {
+        connection = null;
+        picked = entry;
+        $("dialog").showModal();
+        askName(entry.stationName || entry.name, label(entry));
+    }
+
+    $("add").onpointerdown = startWorker; // schon beim Berühren laden, nicht erst beim Loslassen
+    function openPicker(title, forConnection) {
+        connection = forConnection;
+        startWorker();
+        $("pickTitle").textContent = title;
+        $("query").value = "";
+        $("results").replaceChildren();
+        shownKey = "";
+        noResults = false;
+        setByDistance(!!forConnection || !refused());
+        showStep(false);
+        if (byDistance()) locate();
+        if (!$("dialog").open) $("dialog").showModal();
+        // Der Start liegt meist in der Nähe, da würde die Bildschirmtastatur nur stören
+        $(forConnection?.from === WILDCARD ? "results" : "query").focus();
+        requestSearch();
+    }
+
+    $("add").onclick = () => openPicker("Haltestelle hinzufügen", null);
+    const pickWildcard = (from, to) => openPicker(
+        from !== WILDCARD ? "Von " + label(from) + ": Ziel wählen"
+            : to !== WILDCARD ? "Start wählen, nach " + label(to) : "Start wählen",
+        { from, to });
+    $("dialog").onclose = () => {
+        // Das Ereignis kommt verzögert; die Auswahl kann schon wieder offen sein
+        if (!connection || $("dialog").open) return;
+        connection = null;
+        start = -1;
+        render();
+    };
+    $("around").onclick = () => {
+        setByDistance(!byDistance());
+        if (byDistance()) locate();
+        requestSearch();
+    };
+    $("query").oninput = requestSearch;
+    $("query").onkeydown = event => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const first = $("results").querySelector("button:enabled");
+        if (first && shownKey === request()?.key) first.click();
+    };
+    $("close").onclick = () => $("dialog").close();
+    $("back").onclick = () => {
+        if (entries.includes(picked)) return $("dialog").close(); // Umbenennen abgebrochen
+        showStep(false);
+        $("query").focus();
+    };
+    $("nameStep").onsubmit = event => {
+        event.preventDefault();
+        picked.name = $("alias").value.trim() || picked.stationName || picked.name;
+        if (!entries.includes(picked)) entries.push(picked);
+        save();
+        $("dialog").close();
+    };
 </script>
-
 </body>
 </html>
-
-
-
