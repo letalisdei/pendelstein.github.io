@@ -10,7 +10,7 @@ Im Browsermenü lässt sie sich über „App installieren“ oder „Zum Home-Bi
 ## Bedienung
 
 - **Verbindung:** Start und Ziel nacheinander antippen oder vom Start zum Ziel ziehen
-- **Wildcard:** steht für eine beliebige Haltestelle, zweimal antippen wählt beide frei
+- **Wildcard:** steht für eine beliebige Haltestelle, zweimal antippen oder auf ihr selbst ziehen wählt beide frei
 - **Lange drücken:** Abfahrten anzeigen, umbenennen, verschieben, löschen
 
 Haltestellen und Standort werden nur auf dem Gerät gespeichert bzw. verwendet. Für die Abfahrten

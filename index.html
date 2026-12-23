@@ -33,6 +33,9 @@
             padding: 12px;
         }
         h1 { font-size: 1.4rem; margin: 16px 0 12px; overflow-wrap: anywhere; }
+        /* immer zwei Zeilen hoch, damit die Kacheln beim Ziehen nicht springen */
+        #headline { display: flex; flex-direction: column; justify-content: flex-end; height: 2.5em; line-height: 1.25; margin-top: 4px; }
+        #headline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         button, input {
             font: inherit;
             font-size: 16px; /* kleiner löst auf iOS Zoom beim Fokussieren aus */
@@ -58,7 +61,8 @@
         .fits .entry, .moving .entry { touch-action: none; }
         .moving .entry:not(.wildcard) { outline: 2px dashed var(--muted); outline-offset: 2px; }
         .entry.lifted { position: relative; z-index: 1; pointer-events: none; box-shadow: 0 6px 18px #0006; }
-        .entry[aria-pressed=true] { background: var(--selected); color: #000; font-weight: bold; }
+        /* Kontur statt Fettschrift: Die würde breiter laufen, umbrechen und die Kacheln verschieben */
+        .entry[aria-pressed=true] { background: var(--selected); color: #000; -webkit-text-stroke: .6px; }
         .entry.wildcard { grid-column: 1 / -1; min-height: 56px; background: var(--grey); color: inherit; border: 2px solid var(--green); }
         .entry.wildcard[aria-pressed=true] { background: var(--selected); }
         .entry.target { outline: 4px solid var(--selected); outline-offset: 2px; }
@@ -119,7 +123,7 @@
         <button type="button" id="now">Jetzt</button>
     </div>
 
-    <h1 id="headline" aria-live="polite">Starthaltestelle:</h1>
+    <h1 id="headline" aria-live="polite"><span>Starthaltestelle:</span></h1>
     <p id="hint">Antippen oder vom Start zum Ziel ziehen. Gedrückt halten für mehr.</p>
     <div id="buttons"></div>
 
@@ -197,6 +201,16 @@
     let moving = -1; // Kachel, die gerade verschoben wird
     let start = -1; // Kachel der gewählten Starthaltestelle
 
+    // Jede Zeile wird für sich gekürzt, so bleiben Start und Ziel auch bei langen Namen lesbar
+    function setHeadline(...lines) {
+        $("headline").replaceChildren(...lines.flatMap(line => {
+            const span = document.createElement("span");
+            span.textContent = line;
+            return [span, " "];
+        }));
+    }
+    const showRoute = (from, to) => setHeadline("Von " + label(from), to ? "nach " + label(to) : "nach:");
+
     function render() {
         $("buttons").replaceChildren(...tiles().map((entry, i) => {
             const button = document.createElement("button");
@@ -214,9 +228,9 @@
             hint.textContent = "Noch keine Haltestellen gespeichert. Für eine einmalige Fahrt zweimal auf Wildcard tippen.";
             $("buttons").append(hint);
         }
-        $("headline").textContent = moving >= 0 ? label(tiles()[moving]) + " verschieben"
-            : start < 0 ? "Starthaltestelle:"
-            : "Von " + label(tiles()[start]) + " nach:";
+        if (moving >= 0) setHeadline("Verschieben:", label(tiles()[moving]));
+        else if (start < 0) setHeadline("Starthaltestelle:");
+        else showRoute(tiles()[start]);
         $("hint").hidden = !entries.length;
         $("hint").textContent = moving >= 0 ? "An die neue Stelle ziehen oder diese antippen."
             : "Antippen oder vom Start zum Ziel ziehen. Gedrückt halten für mehr.";
@@ -400,13 +414,13 @@
 
     function updateDrag() {
         const over = entryAt(drag.x, drag.y);
-        const target = over && over !== drag.button ? over : null;
+        // Nur die Wildcard darf auch ihr eigenes Ziel sein: Start und Ziel frei wählen
+        const target = over && (over !== drag.button || drag.from === 0 && drag.moved) ? over : null;
         if (target !== drag.target) {
             drag.target?.classList.remove("target");
             target?.classList.add("target");
             drag.target = target;
-            if (moving < 0) $("headline").textContent = "Von " + label(tiles()[drag.from])
-                + " nach" + (target ? " " + label(tiles()[indexOf(target)]) : ":");
+            if (moving < 0) showRoute(tiles()[drag.from], target && tiles()[indexOf(target)]);
         }
         if (moving >= 0) {
             const x = drag.x - drag.startX, y = drag.y - drag.startY + scrollY - drag.scroll;
@@ -428,7 +442,7 @@
         if (moving >= 0) {
             drag.button.classList.add("lifted");
         } else {
-            $("headline").textContent = "Von " + label(tiles()[drag.from]) + " nach:";
+            showRoute(tiles()[drag.from]);
             if (drag.from === 0) prepareAround();
             $("line").toggleAttribute("hidden", false);
         }
@@ -470,7 +484,7 @@
         if (!drag.active) activateDrag();
         drag.menu = true;
         navigator.vibrate?.(15);
-        $("headline").textContent = "Loslassen für Menü";
+        setHeadline("Loslassen für Menü");
     }
 
     // Eine neue Berührung gehört nicht mehr zur vorigen Geste
@@ -494,7 +508,7 @@
         drag.y = event.clientY;
         const dx = Math.abs(drag.x - drag.startX), dy = Math.abs(drag.y - drag.startY);
         if (Math.hypot(dx, dy) > 8) {
-            if (!drag.moved && drag.menu) $("headline").textContent = "Von " + label(tiles()[drag.from]) + " nach:";
+            if (!drag.moved && drag.menu) showRoute(tiles()[drag.from]);
             drag.moved = true;
             const scrolls = moving < 0 && event.pointerType === "touch" && !document.documentElement.classList.contains("fits");
             if (!drag.active && scrolls && dy >= dx) clearTimeout(drag.hold); // Nutzer scrollt
