@@ -4,6 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PendelStein</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="icons/icon-180.png">
+    <meta name="theme-color" content="#fff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#16191b" media="(prefers-color-scheme: dark)">
     <style>
         :root {
             color-scheme: light dark;
@@ -800,6 +805,9 @@
         save();
         $("dialog").close();
     };
+
+    // Installierbar und offline startfähig; ohne Service Worker läuft die App normal weiter
+    navigator.serviceWorker?.register("sw.js").catch(() => {});
 </script>
 </body>
 </html>

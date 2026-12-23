@@ -19,6 +19,12 @@ FILES = {
     "/index.html": ("index.html", "text/html; charset=utf-8"),
     "/search.worker.js": ("search.worker.js", "text/javascript; charset=utf-8"),
     "/stations.txt": ("stations.txt", "text/plain; charset=utf-8"),
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
+    "/icons/icon.svg": ("icons/icon.svg", "image/svg+xml"),
+    "/icons/icon-180.png": ("icons/icon-180.png", "image/png"),
+    "/icons/icon-192.png": ("icons/icon-192.png", "image/png"),
+    "/icons/icon-512.png": ("icons/icon-512.png", "image/png"),
 }
 
 
