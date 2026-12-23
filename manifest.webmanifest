@@ -1,7 +1,7 @@
 {
     "id": "./",
-    "name": "PendelStein",
-    "short_name": "PendelStein",
+    "name": "Pendler",
+    "short_name": "Pendler",
     "description": "Verbindungen im Nahverkehr mit zwei Fingertipps",
     "lang": "de",
     "start_url": "./",
